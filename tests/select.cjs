@@ -1,6 +1,6 @@
 // 按住 Shift 是从上一个位置选到点的位置，按住 Ctrl 是加减：剪辑页的轨道、刻度和画面。
 // timeline.cjs 最后会跑这一组，也可以单独跑。工程自己建，测完回到首页。
-const run=async({p,snap,api,click,path,assert,media})=>{
+const run=async({p,snap,api,click,lately,path,assert,media})=>{
  const passed=msg=>console.log('PASS '+msg)
  const file=f=>path.join(media,f),ev=f=>p.evaluate(f),wait=ms=>p.waitForTimeout(ms),key=k=>p.keyboard.press(k)
  const NONE=[],CTRL=['Control'],SHIFT=['Shift'],BOTH=['Control','Shift']
@@ -12,7 +12,7 @@ const run=async({p,snap,api,click,path,assert,media})=>{
  await api('timeline/edit',{id:made.id,title:'搭好',ops:[...Array.from({length:10},(_,i)=>({op:'add_clip',path:file(i%3===2?'Close_V2.mp4':'PaperMoon_V1.mp4'),in:0,out:2})),
   {op:'add_track',kind:'video'},{op:'add_clip',path:file('PaperMoon_V2.mp4'),track:'V2',at:4,duration:3,scale:.3},{op:'add_clip',path:file('PaperMoon_V2.mp4'),track:'V2',at:12,duration:3,scale:.3},
   {op:'add_text',text:'一直在的字',at:0,duration:20}]})
- await click('#home');await p.waitForSelector('#bring');await p.evaluate(id=>localStorage.setItem('lastCut',id),made.id)
+ await click('#home');await p.waitForSelector('#bring');await lately(made.id)
  await click('#cut');await p.waitForFunction(()=>document.querySelector('#film')?.readyState>=2&&document.querySelectorAll('#lanes .lane.main .clip').length===10,null,{timeout:60000})
  const order=await p.$$eval('.lane[data-track]',x=>x.map(e=>e.dataset.track));same(order.filter(x=>x!=='A1'),['T1','V2','V1'],'轨道从上到下')
 

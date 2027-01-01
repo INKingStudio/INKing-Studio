@@ -1,5 +1,5 @@
 """Bootstrap. All state, workspaces and instance controls belong to this profile."""
-import os, re, sys, json, time, secrets, ctypes, subprocess, tempfile, http.client, msvcrt, contextlib
+import os, re, sys, json, time, secrets, ctypes, subprocess, tempfile, threading, http.client, msvcrt, contextlib
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import studio as s
@@ -28,7 +28,8 @@ def exclusive(file,wait=25):
         finally:h.seek(0);msvcrt.locking(h.fileno(),msvcrt.LK_UNLCK,1)
 
 def serve():
-    with exclusive('server.lock',0):
+    # 上一个可能正在退出，等它退完。
+    with exclusive('server.lock',10):
         s.setup()
         s.ThreadingHTTPServer.request_queue_size=64
         with s.ThreadingHTTPServer(('127.0.0.1',0),s.Handler) as srv:
@@ -39,6 +40,7 @@ def serve():
             t=instance.with_suffix('.new')
             t.write_text(json.dumps(dict(pid=os.getpid(),port=s.PORT,secret=srv.token)),encoding='ascii')
             t.replace(instance)
+            threading.Thread(target=s.retire,args=(srv,),daemon=True).start()
             try:srv.serve_forever(poll_interval=.1)
             finally:
                 instance.unlink(missing_ok=True)

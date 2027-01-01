@@ -71,10 +71,10 @@ function textMenu(e,el){
   openMenu(e,[
     {label:'剪切',key:'Ctrl+X',off:!some||locked,run:()=>{el.focus();document.execCommand('cut')}},
     {label:'复制',key:'Ctrl+C',off:!some,run:()=>{el.focus();document.execCommand('copy')}},
+    // 剪贴板由本机服务读。浏览器的 readText 要人先允许，还按网址记，服务每次启动换一个端口，就每次都要再问。
     {label:'粘贴',key:'Ctrl+V',off:locked,run:async()=>{
-      let text
-      try{text=await navigator.clipboard.readText()}catch{el.focus();return toast('没有读剪贴板的权限，请按 Ctrl+V 粘贴')}
-      el.focus();document.execCommand('insertText',false,text)
+      const {text}=await api('/api/clipboard',{}).finally(()=>el.focus())
+      if(text)document.execCommand('insertText',false,text);else toast('剪贴板里没有文字')
     }},null,
     {label:'全选',key:'Ctrl+A',off:!el.value,run:()=>{el.focus();el.select?.()}}
   ])

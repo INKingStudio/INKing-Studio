@@ -14,6 +14,7 @@ import {talkHtml,mountTalk} from './talk.js'
 import {stepsHtml,mountSteps} from './steps.js'
 import {mountKeys} from './keys.js'
 import {mountPanes} from './panes.js'
+import {pref,keep} from './prefs.js'
 import {sheet} from './sheet.js'
 
 const ago=s=>{
@@ -36,8 +37,9 @@ export async function cutPage(root,wanted,go,opts={}){
     },2000)
     return Object.assign(async()=>{left=true;clearTimeout(timer)},{agentChanged:draw})
   }
-  const id=[wanted,localStorage.getItem('lastCut')].find(x=>projects.some(p=>p.id===x))||projects[0].id
-  localStorage.setItem('lastCut',id)
+  // 没说看哪个，就接着看上次的那个。
+  const id=[wanted,pref('cut.last')].find(x=>projects.some(p=>p.id===x))||projects[0].id
+  keep({'cut.last':id})
   history.replaceState(null,'','#cut/'+id)
   const draft=await api('/api/state/cut-'+id).catch(()=>({}))
   root.innerHTML=`<div class="room cut">
@@ -157,7 +159,7 @@ export async function cutPage(root,wanted,go,opts={}){
     finally{busy=false}
   }
 
-  $('#cutProject').onchange=e=>{localStorage.setItem('lastCut',e.target.value);go('cut',e.target.value)}
+  $('#cutProject').onchange=e=>go('cut',e.target.value)
   $('#cutPause').onclick=()=>api('/api/timeline/pause',{id,paused:!cut.info.paused}).then(poll).catch(e=>toast(e.message))
   // 导出成片：像剪辑软件那样出一版，每次导出记成一个版本（V1、V2…），在「历史版本」里看。
   $('#cutExport').onclick=()=>{

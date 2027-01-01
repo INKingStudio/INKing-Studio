@@ -197,17 +197,24 @@ def owner():
 # 资源管理器的窗口是后台服务开的，Windows 不让它抢到前面，会压在软件窗口后面。
 # 人正在点软件窗口时，等资源管理器的窗口出来，借软件窗口的输入线程把它提到前面。人已经切到别的程序就不动它。
 EACH=ctypes.WINFUNCTYPE(ctypes.c_bool,ctypes.c_void_p,ctypes.c_void_p)
-def explorers():
-    """开着的资源管理器窗口和标题。"""
+def visible(cls):
+    """开着的某一类窗口和标题，最小化的也算。"""
     u=ctypes.windll.user32;found={}
     kind=ctypes.create_unicode_buffer(64);title=ctypes.create_unicode_buffer(256)
     def each(h,_):
         u.GetClassNameW(ctypes.c_void_p(h),kind,64)
-        if kind.value=='CabinetWClass' and u.IsWindowVisible(ctypes.c_void_p(h)):
+        if kind.value==cls and u.IsWindowVisible(ctypes.c_void_p(h)):
             u.GetWindowTextW(ctypes.c_void_p(h),title,256);found[h]=title.value
         return True
     call=EACH(each);u.EnumWindows(call,None)
     return found
+def explorers():
+    """开着的资源管理器窗口和标题。"""
+    return visible('CabinetWClass')
+def still_open(s):
+    """软件的应用窗口还开着，最小化的也算。窗口放久了不看，浏览器会冻结或清掉里面的网页，网页就不再来连，靠这个知道窗口没关。"""
+    # lockfile 在浏览器开着时才有，没有它说明这份资料库的窗口都关了。
+    return (s.PROFILE/'Browser/lockfile').exists() and any(t.startswith('INKing Studio') for t in visible('Chrome_WidgetWin_1').values())
 def explore(s,path,select=False):
     """用资源管理器打开文件夹；select 时打开它所在的文件夹并选中它。"""
     top=owner()
@@ -260,6 +267,24 @@ def pick(video):
         try:return buf.value if ctypes.windll.shell32.SHGetPathFromIDListW(ptr(pid),buf) else ''
         finally:ctypes.windll.ole32.CoTaskMemFree(ptr(pid))
     finally:ctypes.windll.ole32.CoUninitialize()
+def clipboard():
+    """剪贴板里的文字，没有文字就是空的。右键菜单的「粘贴」用。
+    不让浏览器读：它要人先允许，还按网址记，服务每次启动换一个端口，就每次都要再问。"""
+    u=ctypes.windll.user32;k=ctypes.windll.kernel32;ptr=ctypes.c_void_p
+    u.GetClipboardData.restype=k.GlobalLock.restype=ptr;k.GlobalSize.restype=ctypes.c_size_t
+    # 别的程序正占着就打不开，等它放手。
+    for _ in range(25):
+        if u.OpenClipboard(None):break
+        time.sleep(.02)
+    else:check(False,'剪贴板正被别的程序占着，请按 Ctrl+V 粘贴')
+    try:
+        data=ptr(u.GetClipboardData(13))    # 13 是 CF_UNICODETEXT
+        at=k.GlobalLock(data)
+        if not at:return ''
+        try:return ctypes.wstring_at(at,k.GlobalSize(data)//2).split('\0')[0].replace('\r\n','\n')
+        finally:k.GlobalUnlock(data)
+    finally:u.CloseClipboard()
+
 # ---------- 彻底删除剪辑工程 ----------
 # 工程文件夹整个删掉，不进回收站，再从项目页移除。原件在工程文件夹外面的不动；在里面的（旧审片工程就地转的）先列给人看。
 def contents(s,r):
@@ -327,6 +352,7 @@ def delete(s,d):
     return dict(ok=True,erased=look['exists'],left=left)
 def action(s,name,d):
     if name=='pick':return dict(path=pick(d.get('video')))
+    if name=='clipboard':return dict(text=clipboard())
     if name=='contents':return contents(s,get(s,d.get('id')))
     if name=='delete':return delete(s,d)
     if name=='preview':return inspect(s,d['path'])

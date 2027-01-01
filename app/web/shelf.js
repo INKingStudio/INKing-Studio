@@ -1,5 +1,6 @@
 // 素材库窗口。
 import {$,$$,dialog,api,esc as h,enc,view,isMovie,isImage,basename} from './common.js'
+import {pref,keep} from './prefs.js'
 
 const endpoint='/api/shelf/'
 const options=(list,current)=>list.map(([k,v])=>`<option value="${h(k)}" ${current===k?'selected':''}>${h(v)}</option>`).join('')
@@ -51,8 +52,7 @@ export function openShelf({purpose='',use}={}){
  mainTitle.insertAdjacentHTML('afterend',`<span class="sh-sub">${purpose==='candidate'?'选择比稿用的图片或视频':purpose?'为美术资产选择原件':'本机原件　/　按来源索引'}</span><span class="grow"></span><button data-sh-personal>＋ 添加素材</button><button data-sh-reload>↻ 刷新素材</button>`)
  const $d=s=>$(s,d)
  let data,config,rows=[],sources,sourceMap,groups,stars,byKey,all,filtered=[],limit=36,current=null,marked=new Set(),processing=false,serial=0
- let mode='type',type='',style='',origin='',scope='素材',q='',fav=false,sort='分散展示',timer
- try{mode=localStorage.getItem('ink.shelf.view')==='style'?'style':'type'}catch{}
+ let mode=pref('shelf.view','type'),type='',style='',origin='',scope='素材',q='',fav=false,sort='分散展示',timer
  const observer=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.target.isConnected){
    let im=e.target;observer.unobserve(im);im.onload=()=>im.classList.add('ready');im.onerror=()=>{im.title='无法取图，请检查原件后刷新';im.parentNode?.classList.add('sh-failed')};im.src=im.dataset.src
  }},{rootMargin:'80px'})
@@ -143,7 +143,7 @@ export function openShelf({purpose='',use}={}){
    $d('[data-manage]').onclick=()=>manage(style&&groups.has(style)?style:config.groups[0]?.id)
    $d('[data-create]').onclick=()=>manage()
    $$('[data-mode]',d).forEach(b=>b.onclick=()=>{
-     mode=b.dataset.mode;try{localStorage.setItem('ink.shelf.view',mode)}catch{}
+     mode=b.dataset.mode;keep({'shelf.view':mode})
      refresh()
    })
    $d('.sh-list').onclick=e=>{

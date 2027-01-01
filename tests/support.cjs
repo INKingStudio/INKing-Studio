@@ -22,12 +22,14 @@ async function use(test){
  const snap=async name=>{await p.waitForTimeout(300);await p.screenshot({path:path.join(evidence,(process.env.EDGE?'Edge-':'')+name+'.jpg'),type:'jpeg',quality:93})}
  const api=(route,data)=>p.evaluate(async([route,data])=>{let r=await fetch('/api/'+route,data?{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'INK'},body:JSON.stringify(data)}:{});let o=await r.json();if(!r.ok)throw Error(o.error);return o},[route,data])
  const click=x=>p.locator(x).first().click()
+ // 当作上次看的是这个工程，接着点「剪辑」就会打开它。
+ const lately=id=>p.evaluate(async id=>(await import('/prefs.js')).keep({'cut.last':id}),id)
  const drag=async(sel,x,y,u,v)=>{const a=await p.locator(sel).boundingBox();await p.mouse.move(a.x+a.width*x,a.y+a.height*y);await p.mouse.down();await p.mouse.move(a.x+a.width*u,a.y+a.height*v,{steps:10});await p.mouse.up()}
  try{
   const url=boot()
   await p.goto(url)
   await p.waitForSelector('#bring')
-  await test({evidence,p,snap,api,click,drag,media,fs,path,assert,profile,boot,stop,home,app,url,remote,errors,statuses})
+  await test({evidence,p,snap,api,click,lately,drag,media,fs,path,assert,profile,boot,stop,home,app,url,remote,errors,statuses})
   assert.deepEqual(remote,[]);assert.deepEqual(errors,[])
  }catch(e){console.error(String(e).replace(/\/boot\/[\w-]+/g,'/boot/*'));console.log((await p.locator('body').innerText()).slice(-700));await snap('debug');process.exitCode=1}
  finally{await browser.close()}

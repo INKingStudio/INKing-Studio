@@ -3,7 +3,7 @@ import {mount,settings,connectNavigation} from './shell.js'
 import {openShelf} from './shelf.js'
 import {showVersions} from './versions.js'
 import {load} from './features.js'
-import {loadPrefs} from './prefs.js'
+import {loadPrefs,pref} from './prefs.js'
 import {cutPage} from './cut.js'
 import {loadAgent,follow} from './start.js'
 import './menu.js'
@@ -73,12 +73,12 @@ async function go(next,id,opts={}){
   return home(token)
 }
 $('#brand').onclick=$('#home').onclick=()=>go('home')
-$('#cut').onclick=()=>go('cut',localStorage.getItem('lastCut'))
+$('#cut').onclick=()=>go('cut')
 const pausePreview=()=>$('#film')?.pause()
 $('#shelf').onclick=()=>{pausePreview();openShelf()}
 $('#versions').onclick=()=>{
   pausePreview()
-  showVersions(mode==='cut'?$('#cutProject')?.value:localStorage.getItem('lastCut'),(id,step)=>{localStorage.setItem('lastCut',id);return go('cut',id,{step})})
+  showVersions(mode==='cut'?$('#cutProject')?.value:pref('cut.last'),(id,step)=>go('cut',id,{step}))
 }
 $('#refresh').onclick=async e=>{
   const b=e.currentTarget;b.disabled=true;b.textContent='刷新中…'
@@ -95,7 +95,7 @@ await Promise.all([load(),loadPrefs()])
 follow({
   changed:()=>{if(mode==='home')renderHome?.();else clean?.agentChanged?.()},
   show:{ready:()=>(mode==='home'||mode==='cut'&&!clean?.busyWriting?.())&&!document.querySelector('dialog[open]:not(.cAgent)'),
-    go:id=>{localStorage.setItem('lastCut',id);go('cut',id).catch(e=>toast(e.message))}}
+    go:id=>go('cut',id).catch(e=>toast(e.message))}
 })
 const direct=location.hash.match(/^#cut\/([A-Za-z0-9_-]+)$/)
 go(direct?'cut':'home',direct?.[1]).catch(e=>{root.innerHTML='<div class="loading">'+esc(e.message)+'　请检查本机服务并刷新页面。</div>'})

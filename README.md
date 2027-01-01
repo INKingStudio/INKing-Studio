@@ -68,6 +68,7 @@ python -I -B -X utf8 packaging/release.py    # 静态检查，通过后在 dist/
 | 任何会进安装包的内容 | `packaging/release.py`，含静态检查 |
 | 安装、升级、卸载 | `packaging/test_setup.py` 和 `tests/install_real.py` |
 | 界面或接口 | `tests/workflow.cjs`、`tests/timeline.cjs`、`tests/notes.cjs` 和 `tests/panes.cjs` |
+| 启动、退出、Agent 怎么连 | `tests/exit.cjs` |
 
 推送到 `main` 或提交 PR 后，GitHub Actions 会从空目录下载依赖、打包，再把上面几项全跑一遍，结果在仓库的 Actions 页面。
 

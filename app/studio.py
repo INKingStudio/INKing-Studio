@@ -1,7 +1,7 @@
 """INKing Studio 本地服务。项目资料只作数据读取，不执行任何项目代码。"""
 import base64, contextlib, hashlib, io, json, math, mimetypes, os, re, secrets, sqlite3
 import subprocess, sys, threading, time, traceback, copy
-import os,ctypes,shutil,stat
+import os,ctypes,select,shutil,socket,stat
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,6 +57,12 @@ agent_saved=0
 agent_show=None     # Agent 请求打开的剪辑工程，等界面来领
 shutting=False      # 本机服务正在退出，等着的请求都放行
 AGENT_BUSY=90       # 多少秒内有调用算正在用
+# 没人用了自己退出，见 retire()。开着的网页一直挂着一个 /api/agent/watch，窗口一关浏览器就断开它，靠这个知道窗口还在不在。
+AWAY=10             # 窗口都关了多少秒后退出。刷新页面、关掉马上又打开都来得及
+IDLE=600            # Agent 用过、导出过以后，最少再留多少秒
+watching=0          # 挂着几个 /api/agent/watch
+page_seen=False     # 刚才有没有网页来过
+working={'agent':0,'page':0}   # 正在处理的 Agent 调用和界面操作，没做完不退出
 thumbslots=threading.Semaphore(2)
 thumbguards=[threading.Lock() for _ in range(16)]
 
@@ -100,10 +106,43 @@ def closing():
         shutting=True
         agent_cv.notify_all()
 
-def agent_status(known=None):
-    """接入情况。带上已知的 n 时，没变化就最多等 25 秒。"""
+@contextlib.contextmanager
+def busy(who):
+    with agent_cv:working[who]+=1
+    try:yield
+    finally:
+        with agent_cv:working[who]-=1
+
+def retire(srv,away=AWAY,idle=IDLE,tick=1):
+    """窗口都关了，Agent 也没在用，就关服务器，不在后台留着。按醒着的时间数，电脑睡眠的那段不算。"""
+    global page_seen,shutting
+    import library
+    last=agent_seen();quiet=max(0,time.time()-last);empty=0
+    while not shutting:
+        time.sleep(tick)
+        threads={t.name for t in threading.enumerate()}
+        # 正在导出的，不论谁导的都算在用。预览只在 Agent 还在用的时候算：人关了窗口，就不用接着渲染给他看。
+        if agent_last!=last or working['agent'] or 'export' in threads or quiet<idle and 'preview' in threads:last,quiet=agent_last,0
+        else:quiet+=tick
+        seen,page_seen=page_seen,False
+        with lock:
+            opening=any(t>time.time() for t in srv.tickets.values())
+            if seen or watching or any(working.values()) or opening or library.still_open(sys.modules[__name__]):empty=0
+            else:empty+=tick
+            # 从这里起不再发新的入口。这时又打开软件的，会等这一个退完，另起一个。
+            if empty>=away and quiet>=idle:shutting=True
+    srv.shutdown()
+
+def agent_status(known=None,gone=lambda:False):
+    """接入情况。带上已知的 n 时，没变化就最多等 25 秒，对方断开了就不等。"""
+    global watching
     with agent_cv:
-        if known is not None:agent_cv.wait_for(lambda:agent_n!=known or shutting,25)
+        if known is not None:
+            watching+=1
+            try:
+                end=time.time()+25
+                while agent_n==known and not shutting and time.time()<end and not gone():agent_cv.wait(1)
+            finally:watching-=1
         idle=agent_idle()
         return dict(n=agent_n,connected=idle is not None,idle=idle,busy=idle is not None and idle<AGENT_BUSY,show=agent_show)
 
@@ -351,7 +390,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
                 left-=len(chunk)
 
+    def gone(self):
+        """对方断开了没有。窗口一关，浏览器就断开还挂着的请求。"""
+        try:return bool(select.select([self.connection],[],[],0)[0]) and not self.connection.recv(1,socket.MSG_PEEK)
+        except OSError:return True
+
     def route(self):
+        global page_seen
         host=f'127.0.0.1:{PORT}'
         if self.headers.get('Host')!=host or self.headers.get('Origin','http://'+host)!='http://'+host or self.headers.get('Sec-Fetch-Site','none') not in ('same-origin','none'):
             return self.respond({'error':'仅允许本机工作台访问'},403)
@@ -359,7 +404,6 @@ class Handler(BaseHTTPRequestHandler):
         path=url.path
         qs={k:v[0] for k,v in parse_qs(url.query).items()}
         post=self.command=='POST'
-        import library
         if not post and path=='/api/health':return self.respond(dict(app='INKing-Studio',version=VERSION))
         if not post and path.startswith('/boot/'):
             with lock:
@@ -367,8 +411,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(303,'text/plain',0,{'Set-Cookie':self.server.cookie+'; HttpOnly; SameSite=Strict; Path=/','Location':'/'})
         # 本机令牌只开放命令行入口和剪辑接口（Agent 用），界面靠启动时种下的 Cookie。
         cli=secrets.compare_digest(self.headers.get('X-Local',''),self.server.token) and (post and path in ('/api/ticket','/api/stop') or path.startswith('/api/timeline/'))
-        if cli and path.startswith('/api/timeline/'):agent_touch()
-        if not cli and self.server.cookie not in self.headers.get('Cookie','').split('; '):return self.respond({'error':'请从应用入口重新启动'},403)
+        called=cli and path.startswith('/api/timeline/')
+        if called:agent_touch()
+        if not cli:
+            if self.server.cookie not in self.headers.get('Cookie','').split('; '):return self.respond({'error':'请从应用入口重新启动'},403)
+            page_seen=True
+        with busy('agent' if called else 'page') if post or called else contextlib.nullcontext():self.answer(host,path,qs,post,cli)
+
+    def answer(self,host,path,qs,post,cli):
+        import library
         if post:
             check(self.headers.get('Content-Type','').split(';')[0]=='application/json')
             check(self.headers.get('X-Studio')=='INK' or self.headers.get('Origin')=='http://'+host)
@@ -379,6 +430,7 @@ class Handler(BaseHTTPRequestHandler):
             if cli and path=='/api/ticket':
                 k=secrets.token_urlsafe(32)
                 with lock:
+                    check(not shutting,'本机服务正在退出')
                     self.server.tickets={a:b for a,b in self.server.tickets.items() if b>time.time()}
                     self.server.tickets[k]=time.time()+35
                 return self.respond(dict(url='http://'+host+'/boot/'+k))
@@ -386,7 +438,7 @@ class Handler(BaseHTTPRequestHandler):
                 check(cli or data.get('close') is True)
                 self.respond({'ok':True})
                 return threading.Thread(target=self.server.shutdown,daemon=True).start()
-            if path in ['/api/'+x for x in ('create','preview','register','versions','pick','unlink','reveal','contents','delete')]:
+            if path in ['/api/'+x for x in ('create','preview','register','versions','pick','clipboard','unlink','reveal','contents','delete')]:
                 return self.respond(library.action(sys.modules[__name__],path[5:],data))
             if path=='/api/feedback':return self.respond(suggest(data.get('text')))
             if path=='/api/agent/shown':return self.respond({'ok':agent_take(data.get('n'))})
@@ -401,6 +453,11 @@ class Handler(BaseHTTPRequestHandler):
             key=path.rsplit('/',1)[1]
             with db() as c:
                 if post:
+                    # 带 merge 的只送来改了的几项，和存着的合起来。
+                    if qs.get('merge'):
+                        c.execute('begin immediate')
+                        old=c.execute('select body from state where id=?',(key,)).fetchone()
+                        if old:data={**json.loads(old[0]),**data}
                     c.execute('insert or replace into state values(?,?,?)',(key,STAMP(),dumps(data)))
                     # 先提交再回复，不然紧接着的读取可能读到旧值。
                     c.commit()
@@ -412,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/agent':
             import agent
             return self.respond(dict(agent_status(),shell=agent.shell(),mcp=agent.mcp()))
-        if path=='/api/agent/watch':return self.respond(agent_status(int(qs.get('n','-1'))))
+        if path=='/api/agent/watch':return self.respond(agent_status(int(qs.get('n','-1')),self.gone))
         if path=='/api/catalog':return self.respond(dict(scan(),n=catalog_n))
         if path=='/api/catalog/n':return self.respond({'n':catalog_n})
         if path=='/api/recent':

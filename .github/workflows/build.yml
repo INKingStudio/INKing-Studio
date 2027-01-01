@@ -52,7 +52,7 @@ jobs:
           npm ci --prefix tests
           $env:TEST_PAYLOAD = (Get-ChildItem build -Directory -Filter 'clean-*' | Select-Object -First 1).FullName
           $code = 0
-          foreach ($name in 'workflow', 'timeline', 'notes', 'panes') {
+          foreach ($name in 'workflow', 'timeline', 'notes', 'panes', 'exit') {
             $env:INK_HOME = Join-Path (Get-Location) "build/ui-home-$name"
             node "tests/$name.cjs"
             if ($LASTEXITCODE) { $code = $LASTEXITCODE }
@@ -67,5 +67,5 @@ jobs:
           name: evidence
           path: |
             tests/evidence/
-            build/ui-home-*/Profiles/default/*.log
+            build/ui-home-*/**/Profiles/default/*.log
           retention-days: 3

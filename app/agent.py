@@ -3,13 +3,13 @@
 两种用法，工具相同：
   命令行：<安装位置>\\agent.cmd <工具名> 参数=值 …   能运行命令的 Agent 都能用，不用配置。首页的接入提示词用的是这种。
   MCP：  不带参数运行时是 stdio 的 MCP 服务器。
-agent.cmd 由安装器写，按 current.txt 找到当前版本，升级后路径不变。本机服务没开时会在后台启动它。
+agent.cmd 由安装器写，按 current.txt 找到当前版本，升级后路径不变。本机服务没开时会在后台启动它，没人用了它自己退出。
 
 每个带工程编号的工具调用完，都会顺带取一次人的新意见，附在返回结果末尾。
 notes 一次查遍所有工程，人说「看一下新意见」时不用先知道是哪个工程。
 人在「设置」里发来的软件建议也这样附上，任何工具都带，请 Agent 帮人到 GitHub 提 issue。
 """
-import base64, http.client, json, os, subprocess, sys, time
+import base64, http.client, json, os, socket, subprocess, sys, time
 from pathlib import Path
 
 BASE=Path(__file__).resolve().parent
@@ -33,6 +33,9 @@ MEDIA={'.mp4','.mov','.m4v','.mkv','.webm','.avi','.wav','.mp3','.flac','.m4a','
 HIDE=subprocess.CREATE_NO_WINDOW
 
 class Failure(Exception):pass
+class Closed(Failure):
+    """用到一半，软件退出了。"""
+    def __init__(self):super().__init__('INKing Studio 已经退出，这一步没有做完。要接着做，先问人。')
 
 def entry():
     """调用这个文件的命令。装好的程序用安装位置的 agent.cmd，从源码运行时直接用 Python。"""
@@ -55,32 +58,50 @@ def mcp():
     return {'command':first,'args':rest}
 
 class Service:
-    def __init__(self):self.port=self.secret=None
-    def connect(self,start=True):
+    def __init__(self):
+        self.port=self.secret=None
+        self.live=False     # 这次调用工具已经连上过
+    def connect(self):
+        """读本机服务的端口和令牌。没有在运行就返回 False。"""
         try:
             info=json.loads((HOME/'running.json').read_text('ascii'))
             self.port,self.secret=int(info['port']),info['secret']
-            return
-        except (OSError,ValueError,KeyError):
-            if not start:raise Failure('INKing Studio 的本机服务没有运行')
+            return True
+        except (OSError,ValueError,KeyError):return False
+    def running(self):
+        """本机服务在不在运行。只看一眼，不启动它。"""
+        try:
+            if self.connect():socket.create_connection(('127.0.0.1',self.port),2).close();return True
+        except OSError:pass
+        return False
+    def launch(self):
+        """在后台启动本机服务。已经在运行就什么也不做。"""
         # 服务和这里用同一个资料库。从安装位置运行时也带上安装位置，和启动器一样。
         env={**os.environ,'INK_HOME':str(LIBRARY)}
         if (BASE.parents[2]/'.inking-studio').is_file():env['INK_INSTALL']=str(BASE.parents[2])
         subprocess.run([sys.executable,'-I','-B','-X','utf8',str(BASE/'server.py'),'--quiet'],env=env,creationflags=HIDE,timeout=60,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-        self.connect(False)
+        if not self.connect():raise Failure('INKing Studio 的本机服务没有运行')
     def call(self,method,path,body=None,timeout=900):
+        met=self.live
         for attempt in (0,1):
-            if self.port is None or attempt:self.connect()
+            if self.port is None or attempt:
+                up=self.connect()
+                # 连上过又断开，running.json 也没了，是人退出了软件，不再把它拉起来。
+                if met and not up:raise Closed()
+                # 没用上过就启动它。第二次不信 running.json：服务被强行结束的话，它还留着。
+                if not up or attempt and not self.live:self.launch()
             try:
                 c=http.client.HTTPConnection('127.0.0.1',self.port,timeout=timeout)
                 try:
+                    c.connect();met=True
                     c.request(method,path,json.dumps(body,ensure_ascii=False).encode() if body is not None else None,{'X-Local':self.secret,'X-Studio':'INK','Content-Type':'application/json'})
                     r=c.getresponse();data=json.loads(r.read() or b'{}')
                 finally:c.close()
             except (ConnectionError,OSError,http.client.HTTPException):
-                if attempt:raise Failure('连不上 INKing Studio 的本机服务')
+                if attempt:raise Closed() if self.live else Failure('连不上 INKing Studio 的本机服务')
                 continue
             if r.status==403 and not attempt:continue
+            self.live=True
             if r.status!=200:raise Failure(data.get('error') or f'服务返回 {r.status}')
             return data
 
@@ -112,8 +133,8 @@ def suggestion_text(rows):
     return head+''.join(f'\n\n--- 建议 {i}（{r["at"][:16].replace("T"," ")}）---\n{r["text"]}' for i,r in enumerate(rows,1))
 
 def suggestions():
-    """取走人发来的建议。这个进程还没连过本机服务时不取，免得为了它把服务拉起来。"""
-    if svc.port is None:return []
+    """取走人发来的建议。这次调用没用到本机服务时不取，免得为了它把服务拉起来。"""
+    if not svc.live:return []
     try:return post('/api/timeline/suggestions',{})['suggestions']
     except Failure:return []
 
@@ -302,14 +323,20 @@ def t_notes(a):
         mark=lambda n:'审片时记的' if n.get('origin')=='审片' else {"new":"未读","seen":"已读","done":"已处理"}[n["status"]]
         return '\n'.join(note_text(n)+f'　[{mark(n)}]'+(f'　回复：{n["reply"]}' if n.get('reply') else '') for n in rows) or '还没有意见'
     # 每次都查遍所有工程：人可能在别的工程、刚建的工程里写了意见。带 id 时还看那个工程暂停了没有。
-    end=time.time()+wait
-    was=paused=pid and get('/api/timeline/state',id=pid)['paused']
-    while True:
-        fresh=post('/api/timeline/take_all',{})['projects']
-        if pid:paused=get('/api/timeline/state',id=pid)['paused']
-        # 有建议发来也返回，建议由 call() 附在结果末尾。
-        if fresh or (was and not paused) or time.time()>=end or get('/api/timeline/suggestions')['waiting']:break
-        time.sleep(1)
+    later='先结束，并告诉人：写完意见后回来说一句「看一下新意见」。'
+    # 软件没开着，人写不了意见，不为了等意见把它拉起来。
+    if wait and not svc.running():return 'INKing Studio 没有开着，人现在写不了意见，没有等。要看以前写好的意见，去掉 wait 再调一次；没有就'+later
+    end=time.time()+wait;fresh=[];was=paused=None
+    try:
+        was=paused=pid and get('/api/timeline/state',id=pid)['paused']
+        while True:
+            fresh=post('/api/timeline/take_all',{})['projects']
+            if pid:paused=get('/api/timeline/state',id=pid)['paused']
+            # 有建议发来也返回，建议由 call() 附在结果末尾。
+            if fresh or (was and not paused) or time.time()>=end or get('/api/timeline/suggestions')['waiting']:break
+            time.sleep(1)
+    except Closed:
+        if not fresh:return 'INKing Studio 已经退出，不用再等意见。'+later
     text=notes_text(fresh,pid) if fresh else '所有工程都没有新意见'
     if paused:text+='\n人还在暂停中，继续等，或先处理已有意见。'
     elif was:text+='\n人已点继续，可以接着改。'
@@ -362,7 +389,7 @@ TOOLS=[
     ('view',t_view,'看时间线出片的画面：给 t 看单帧；给 times 或 count（可限 start、end）拼多帧图。默认看当前一步，也可指定 step。',{**PID,'t':N('秒'),'times':{'type':'array','items':{'type':'number'}},'count':I('均匀取几帧，1～48'),'start':N(),'end':N(),'step':I('步骤号'),'width':I('每帧宽度，像素')},['id']),
     ('revert',t_revert,'回到某一步的时间线，记成新的一步。',{**PID,'step':I('步骤号')},['id','step']),
     ('steps',t_steps,'列出步骤记录：步骤号、标题、谁改的、时间、时长。',PID,['id']),
-    ('notes',t_notes,'读人的新意见，一次查遍所有工程，别的工程的意见写明工程编号。人说「看一下新意见」时先不带 wait 调一次，马上返回；都没有再带 wait 等。wait 秒数内（最多 50）没有新意见就一直等，带 id 时人点继续也会返回。all 为 true 时列出这个工程的全部意见和处理状态，要带 id。',{'id':S('工程编号（可选）'),'wait':N('最多等几秒'),'all':{'type':'boolean'}},[]),
+    ('notes',t_notes,'读人的新意见，一次查遍所有工程，别的工程的意见写明工程编号。人说「看一下新意见」时先不带 wait 调一次，马上返回；都没有再带 wait 等。wait 秒数内（最多 50）没有新意见就一直等，带 id 时人点继续也会返回；软件没开着就不等。all 为 true 时列出这个工程的全部意见和处理状态，要带 id。',{'id':S('工程编号（可选）'),'wait':N('最多等几秒'),'all':{'type':'boolean'}},[]),
     ('reply',t_reply,'处理完意见后回复，说明改了什么、在第几步，人会在这条意见下面看到。提到片段就写编号，如 c3，人能点编号看那一段。意见让检查别处时，在这里列出片段编号和问题，先不改。',{**PID,'ids':{'type':'array','items':{'type':'string'},'description':'意见编号，如 n3'},'text':S('回复')},['id','ids','text']),
     ('export',t_export,'导出成片到工程的 exports 目录，默认导出当前一步。只出文件，不进人看的「历史版本」，导完把文件位置告诉人。quality：draft、standard（默认）、high。最多等 45 秒，没完成就用 export_status 查。',{**PID,'name':S('文件名，不含扩展名'),'quality':{'type':'string','enum':['draft','standard','high']},'step':I('步骤号')},['id']),
     ('export_status',t_export_status,'查看导出进度。',PID,['id']),
@@ -376,6 +403,8 @@ def listing():
 def call(name,args):
     if name not in BY:raise Failure(f'没有 {name} 这个工具')
     if not isinstance(args,dict):raise Failure('参数需要对象')
+    # 端口每次都重新读：走 MCP 时这个进程一直开着，中间软件可能退了又开，原来的端口也可能归了别的程序。
+    svc.port,svc.live=None,False
     out=BY[name][0](args)
     notes=[]
     if isinstance(out,tuple):out,notes=out

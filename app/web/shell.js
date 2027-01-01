@@ -70,7 +70,6 @@ const picker=async(d,video)=>{
  const r=await api('/api/pick',{video})
  if(r.path){$('#cPath',d).value=r.path;$('#cPath',d).dispatchEvent(new Event('input'))}
 }
-const opened=async id=>{localStorage.setItem('lastCut',id);await nav('cut',id)}
 // 导入成片：新建剪辑工程，一个视频一步；文件夹里的按版本号排成几步。
 function importFilm(){
  const d=dialog('导入视频或文件夹',`<p>选一个视频，导进来是第 1 步。选文件夹时，里面的视频按文件名里的版本号（V1、V2…）排成几步。原件只读取，不改动也不搬走。</p>
@@ -93,7 +92,7 @@ function importFilm(){
   b.textContent='正在导入…'
   try{
    const r=await api('/api/timeline/import',{path:choice.path,name:$('#cName',d).value})
-   d.close();await opened(r.id)
+   d.close();await nav('cut',r.id)
   }catch(e){b.textContent='确认导入';throw e}
  })
 }
@@ -131,7 +130,7 @@ function create(c){
  $('#cDir',d).onclick=()=>picker(d,false)
  $('.cprimary',d).onclick=()=>doIt(d,async()=>{
   const r=await api('/api/timeline/create',{name:$('#cName',d).value,parent:$('#cPath',d).value})
-  d.close();await opened(r.id)
+  d.close();await nav('cut',r.id)
  })
 }
 const size=n=>n>=1073741824?(n/1073741824).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB'
@@ -152,7 +151,6 @@ function wipe(p){
   $('#keep',d).onclick=()=>d.close()
   $('#sure',d).onclick=()=>doIt(d,async()=>{
    const r=await api('/api/delete',{id:p.id,key:x.key})
-   if(localStorage.getItem('lastCut')===p.id)localStorage.removeItem('lastCut')
    gone=true;d.close();toast(r.left?'删掉了，有几个文件删不掉，留在 '+r.left:x.exists?'已删除':'已从项目页移除')
   })
  }))

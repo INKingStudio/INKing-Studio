@@ -1,5 +1,5 @@
 // 拖分界线改各块的大小：跟手、到头为止、拖出窗口、Esc、双击、方向键，写着的字不丢光标，关掉再开还在，窗口变小再变大，放大看。
-require('./support.cjs').use(async({p,snap,api,click,path,assert,media,boot,stop})=>{
+require('./support.cjs').use(async({p,snap,api,click,lately,path,assert,media,boot,stop})=>{
  const passed=msg=>console.log('PASS '+msg),same=require('util').isDeepStrictEqual,show=JSON.stringify
  const ev=(f,x)=>p.evaluate(f,x),key=k=>p.keyboard.press(k),wait=ms=>p.waitForTimeout(ms)
  const is=(what,got,want)=>{if(!same(got,want))assert.fail(`${what}　应为 ${show(want)}　实际 ${show(got)}`)}
@@ -31,7 +31,7 @@ require('./support.cjs').use(async({p,snap,api,click,path,assert,media,boot,stop
  for(let i=0;i<6;i++)await api('timeline/note',{id,step:1,t:i/2,text:'第 '+(i+1)+' 段慢一点',clips:['c'+(i+1)]})
  const ready=()=>p.waitForFunction(()=>{const v=document.querySelector('#film');return document.querySelector('#cutHead')?.textContent.includes('第 1 步')&&v.readyState>=2&&!v.seeking},null,{timeout:60000})
  const frame=()=>p.inputValue('#cutFrame').then(Number)
- await ev(id=>localStorage.setItem('lastCut',id),id);await click('#cut');await ready()
+ await lately(id);await click('#cut');await ready()
 
  // ---------- 跟手 ----------
  const usual=await sizes()
@@ -95,11 +95,14 @@ require('./support.cjs').use(async({p,snap,api,click,path,assert,media,boot,stop
  await click('#cutSnap');await click('#cutAxis');await key('Control+Alt+=')
  const state=()=>ev(()=>[...['#cutSnap','#cutAxis'].map(s=>document.querySelector(s).getAttribute('aria-pressed')),document.querySelector('#rail').style.getPropertyValue('--tall')])
  const kept=await sizes(),set2=await state();is('吸附关、预览轴开、轨道加高',set2,['false','true','1.2']);await until('都存下来',saved,x=>x['cut.tall']===1.2&&x['cut.axis']&&x['cut.snap']===false)
- const back=async what=>{await p.waitForSelector('#bring');await click('#cut');await ready();only(what,kept,await sizes());is(what+'，吸附、预览轴和轨道高度',await state(),set2)}
- await click('#home');await back('从首页回来')
+ const back=async what=>{await p.waitForSelector('#bring');await click('#cut');await p.waitForSelector('#cutProject');is(what+'，打开的是上次看的工程',await p.inputValue('#cutProject'),id);await ready();only(what,kept,await sizes());is(what+'，吸附、预览轴和轨道高度',await state(),set2)}
+ // 再建一个工程，它改得更晚。没记住上次看的是哪个，点「剪辑」就会打开它。
+ await api('timeline/create',{name:'后来建的',width:640,height:360,fps:30})
+ await click('#home');await back('从首页回来');await click('#shelf');await click('[data-mode=style]');await key('Escape')
  // 服务重新启动会换端口，浏览器里存的东西都读不到，所以一起清掉。
  await ev(()=>localStorage.clear());await p.goto('about:blank');stop();await p.goto(boot());await back('关掉软件再打开')
- passed('大小、吸附、预览轴和轨道高度都记着，关掉软件再打开还在')
+ await click('#shelf');is('素材库还是按风格排',await p.getAttribute('[data-mode=style]','aria-pressed'),'true');await key('Escape')
+ passed('大小、吸附、预览轴、轨道高度、上次看的工程和素材库的排法都记着，关掉软件再打开还在')
 
  // ---------- 窗口变小再变大 ----------
  await pull('left',150);await pull('right',-150);const big=await sizes()

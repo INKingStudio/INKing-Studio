@@ -1,5 +1,5 @@
 // 剪辑页写意见：在画面上选片段、画框和箭头，已选列表，撤销，调参数，什么能发；跟着最新一步走；和 Agent 的对话；看旧步骤再回来；刷新；没发出去的留着；旧意见；三种窗口大小。
-require('./support.cjs').use(async({p,snap,api,click,drag,fs,path,assert,media,profile})=>{
+require('./support.cjs').use(async({p,snap,api,click,lately,drag,fs,path,assert,media,profile})=>{
  const passed=msg=>console.log('PASS '+msg),same=require('util').isDeepStrictEqual,show=x=>x instanceof RegExp?String(x):JSON.stringify(x)
  const ev=(f,x)=>p.evaluate(f,x),key=k=>p.keyboard.press(k),wait=ms=>p.waitForTimeout(ms)
  const yes=(what,x)=>assert(x,what),is=(what,got,want)=>{if(!same(got,want))assert.fail(`${what}　应为 ${show(want)}　实际 ${show(got)}`)}
@@ -85,7 +85,7 @@ require('./support.cjs').use(async({p,snap,api,click,drag,fs,path,assert,media,p
  const whole=s=>p.$eval(s,el=>{const r=el.getBoundingClientRect(),i=4;return r.width>i*2&&r.height>i*2&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&[[.5,.5],[0,0],[1,0],[0,1],[1,1]].every(([x,y])=>{const on=document.elementFromPoint(r.left+i+(r.width-2*i)*x,r.top+i+(r.height-2*i)*y);return on===el||el.contains(on)})})
 
  // ---------- 用得上时才出现 ----------
- await ev(id=>{localStorage.setItem('lastCut',id)},id);await click('#cut');await follows(1)
+ await lately(id);await click('#cut');await follows(1)
  for(const s of ['#cutTitle','#cutFollow','#cutNotesTab','#cutInspect','#cutKind','#cutScope','#cutSiblings','#cutWhere','#cutNotes','#cutHint','.cut [data-tab]','.cut [data-tool=pick]','.cut [data-tool=rect]'])is(s+' 的个数',await count(s),0)
  await shows('刚打开时',{'#cutSetup':true,'#cutLatest':false,'#cutRevert':false,'#cutZoom':false,'#cutLoop':false,'#cutSettings':false,'#cutClear':false,'#cutSame':false,'#cutMore':false,'#cutAdjust':false})
  yes('没有可撤销的，↶ 应不能点',await p.isDisabled('#cutUndo'));is('已选列表空着时，把输入框往下挤了多少像素',await ev(()=>{const e=document.querySelector('#cutPicked'),y=()=>document.querySelector('#cutText').getBoundingClientRect().top,was=y();e.style.display='none';const by=Math.round(was-y());e.style.display='';return by}),0);yes('没有意见时应写明怎么开始',/还没有意见/.test(await text('#cutTalk')))

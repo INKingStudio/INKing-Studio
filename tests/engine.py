@@ -3,7 +3,7 @@
 用法：python tests/engine.py --app <app 目录> --tools <含 ffmpeg.exe 的目录>
 测试素材用 FFmpeg 现场生成，资料库放在临时目录，跑完删掉。
 """
-import argparse, copy, http.client, json, os, shutil, subprocess, sys, tempfile, threading, time
+import argparse, contextlib, copy, http.client, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 ap=argparse.ArgumentParser()
@@ -459,6 +459,51 @@ began=time.time();s.closing();waiter.join(5)
 ok(not waiter.is_alive() and time.time()-began<2,'等 Agent 状态的请求在退出时马上返回，关服务器不用等 25 秒')
 A.STOP.clear();s.shutting=False
 
+# ---------- 没人用了自己退出 ----------
+# 时限改短来测：窗口都关了 0.3 秒、Agent 闲了 1 秒就退。每 0.05 秒看一次，下限都放宽一点；上限放得很宽，GitHub 的机器慢起来也不误报。真的开窗口再关的测试在 exit.cjs。
+class Door:
+    def __init__(self,tickets):self.tickets=tickets;self.at=None
+    def shutdown(self):self.at=time.time()
+@contextlib.contextmanager
+def having(key,value):
+    old=getattr(s,key);setattr(s,key,value)
+    try:yield
+    finally:setattr(s,key,old)
+@contextlib.contextmanager
+def thread(name,seconds):
+    t=threading.Thread(target=time.sleep,args=(seconds,),name=name);t.start()
+    try:yield
+    finally:t.join()
+def lasted(hold=contextlib.nullcontext(),seconds=.6,touch=False,tickets={}):
+    """有 hold 这件事撑着 seconds 秒，看本机服务过多少秒退出。"""
+    door=Door(tickets);s.agent_last=0;s.page_seen=s.shutting=False;began=time.time()
+    with hold:
+        threading.Thread(target=s.retire,args=(door,.3,1,.05),daemon=True).start()
+        if touch:s.agent_touch()
+        time.sleep(seconds)
+    wait(lambda:door.at,8);s.shutting=False
+    return round((door.at or 9e9)-began,2)
+kept=L.still_open;L.still_open=lambda s:False
+for took,low,high,msg in (
+    (lasted(),.2,3,'窗口都关了、Agent 没在用，很快就退出'),
+    (lasted(having('watching',1)),.8,3,'窗口开着就留着，关了再退'),
+    (lasted(s.busy('page')),.8,3,'界面上的操作做到一半，做完才退'),
+    (lasted(tickets={'x':time.time()+.6}),.8,3,'正在打开窗口时不退'),
+    (lasted(touch=True),.9,4,'Agent 用过以后多留一阵'),
+    (lasted(s.busy('agent')),1.5,5,'Agent 的一次调用很久没完，从做完开始算'),
+    (lasted(thread('export',.6)),1.5,5,'正在导出时不退，导完再多留一阵'),
+    (lasted(thread('preview',2.5)),.2,2.4,'人关了窗口，没渲染完的预览不用等'),
+    (lasted(thread('preview',1.4),1.4,True),2.3,6,'Agent 改完还在渲染预览，等它渲染完'),
+):ok(low<=took<=high,f'{msg}（{took} 秒）')
+L.still_open=lambda s:time.time()<until
+until=time.time()+.6;took=lasted()
+ok(.8<=took<=3,f'网页被浏览器冻结、窗口还在时不退（{took} 秒）')
+L.still_open=kept;keep=L.visible;(s.PROFILE/'Browser').mkdir(exist_ok=True)
+L.visible=lambda cls:{1:'INKing Studio'};shut=L.still_open(s);(s.PROFILE/'Browser/lockfile').touch();opened=L.still_open(s)
+L.visible=lambda cls:{1:'别的网页 - Google Chrome'};other=L.still_open(s);L.visible=keep;(s.PROFILE/'Browser/lockfile').unlink()
+ok((shut,opened,other)==(False,True,False),'浏览器开着、有软件的窗口，才算窗口还在')
+s.agent_last=None;s.agent_saved=0
+
 # ---------- 导入成片 ----------
 V=TMP/'成片';V.mkdir();(TMP/'空文件夹').mkdir()
 for src,name in ((GREEN,'片子_V2.mp4'),(RED,'片子_V1.mp4'),(TALL,'花絮.mp4')):shutil.copy(src,V/name)
@@ -571,14 +616,51 @@ ok(LK.is_dir() and (LK/'只读.txt').is_file() and (LK/'链接').exists() and an
 got=L.action(s,'delete',{'id':made['id'],'key':look['key']})
 ok(got['erased'] and not got['left'] and not LK.exists() and (OUT/'留着.txt').is_file() and not list(LK.parent.glob('.inking-delete-*')),'删掉了只读文件和挂接点，挂接点指向的文件夹还在')
 
+# ---------- 读剪贴板 ----------
+# 另起一个进程，换到自己建的窗口站里。每个窗口站有自己的剪贴板，不会动到人正在用的那个。
+CLIP='''
+import ctypes,json,sys,threading,time
+sys.path.insert(0,sys.argv[1])
+import library as L
+u,k,P=ctypes.windll.user32,ctypes.windll.kernel32,ctypes.c_void_p
+for f in (u.CreateWindowStationW,u.CreateDesktopW,u.CreateWindowExW,u.SetClipboardData,k.GlobalAlloc,k.GlobalLock):f.restype=P
+station=P(u.CreateWindowStationW(None,0,0x10000000,None));assert u.SetProcessWindowStation(station)
+desk=P(u.CreateDesktopW('clip',None,None,0,0x10000000,None));assert u.SetThreadDesktop(desk)
+def put(kind=0,raw=b''):
+    assert u.OpenClipboard(None) and u.EmptyClipboard()
+    if raw:
+        h=P(k.GlobalAlloc(2,ctypes.c_size_t(len(raw))));ctypes.memmove(P(k.GlobalLock(h)),raw,len(raw));k.GlobalUnlock(h);assert u.SetClipboardData(kind,h)
+    u.CloseClipboard()
+def hold(seconds):
+    # 别的程序都是带着自己的窗口打开剪贴板的，不带窗口的不算占着。
+    ready=threading.Event()
+    def work():
+        u.SetThreadDesktop(desk);win=P(u.CreateWindowExW(0,'STATIC','',0,0,0,0,0,None,None,None,None))
+        assert u.OpenClipboard(win);ready.set();time.sleep(seconds);u.CloseClipboard();u.DestroyWindow(win)
+    t=threading.Thread(target=work);t.start();assert ready.wait(5);return t
+out={}
+put();out['空的']=L.clipboard()
+put(8,bytes(64));out['只有图片']=L.clipboard()
+put(13,'你好 😀\\r\\n第二行\\0后面是别的程序留下的'.encode('utf-16-le'));out['文字']=L.clipboard()
+t=hold(.2);out['等一下']=L.clipboard();t.join()
+t=hold(1.5)
+try:out['一直占着']=L.clipboard()
+except ValueError as e:out['一直占着']=str(e)
+t.join();print(json.dumps(out))
+'''
+r=subprocess.run([sys.executable,'-I','-B','-X','utf8','-c',CLIP,str(Path(opt.app).resolve())],capture_output=True,text=True,encoding='utf-8',creationflags=subprocess.CREATE_NO_WINDOW,timeout=60)
+got=json.loads(r.stdout) if r.returncode==0 else r.stderr[-300:]
+ok(got=={'空的':'','只有图片':'','文字':'你好 😀\n第二行','等一下':'你好 😀\n第二行','一直占着':'剪贴板正被别的程序占着，请按 Ctrl+V 粘贴'},f'剪贴板里的文字读得对，没有文字时是空的，被别的程序占着时先等，等不到就说明原因 {got}')
+
 # ---------- 接口权限 ----------
 srv=s.ThreadingHTTPServer(('127.0.0.1',0),s.Handler)
 s.PORT=srv.server_port;srv.token='t'*64;srv.tickets={};srv.cookie='ink=1'
 threading.Thread(target=srv.serve_forever,daemon=True).start()
-def call(method,path,body=None,token=True):
+def call(method,path,body=None,token=True,page=False):
     c=http.client.HTTPConnection('127.0.0.1',s.PORT,timeout=60)
     h={'X-Studio':'INK','Content-Type':'application/json'}
     if token:h['X-Local']=srv.token
+    if page:h['Cookie']=srv.cookie
     c.request(method,path,json.dumps(body) if body is not None else None,h)
     r=c.getresponse();data=json.loads(r.read());c.close()
     return r.status,data
@@ -588,6 +670,16 @@ code,_=call('GET',f'/api/timeline/state?id={pid}',token=False)
 ok(code==403,'不带令牌被拒绝')
 code,_=call('GET','/api/catalog')
 ok(code==403,'令牌不能用来读其他接口')
+page=http.client.HTTPConnection('127.0.0.1',s.PORT,timeout=30);page.request('GET',f'/api/agent/watch?n={s.agent_n}',headers={'Cookie':srv.cookie})
+there=wait(lambda:s.watching==1,5);page.close();began=time.time();left=wait(lambda:s.watching==0,20)
+ok(there and left and time.time()-began<6,f'网页挂着的请求算一个开着的窗口，断开后 {time.time()-began:.1f} 秒内就知道')
+for some in ({'cut.left':200,'cut.snap':False},{'cut.last':'a'},{'cut.left':None}):call('POST','/api/state/prefs?merge=1',some,False,True)
+ok(call('GET','/api/state/prefs',None,False,True)[1]=={'cut.left':None,'cut.snap':False,'cut.last':'a'},'界面上调过的只存改了的那几项，两个窗口同时开着也不会互相盖掉')
+keep,L.clipboard=L.clipboard,lambda:'剪贴板里的字'
+ok(call('POST','/api/clipboard',{},False,True)==(200,{'text':'剪贴板里的字'}) and call('POST','/api/clipboard',{})[0]==403,'界面能读剪贴板，Agent 用本机令牌读不了')
+L.clipboard=keep
+s.shutting=True;code,_=call('POST','/api/ticket',{});s.shutting=False
+ok(code==400 and call('POST','/api/ticket',{})[0]==200,'正在退出时不再发新的入口')
 code,_=call('POST','/api/delete',{'id':pid,'key':'x'})
 ok(code==403 and pid in [r['id'] for r in L.rowset(s)],'Agent 用本机令牌删不了工程')
 code,data=call('POST','/api/timeline/edit',{'id':pid,'title':'接口加标记','ops':[{'op':'marker','at':1,'label':'接口'}]})
@@ -762,6 +854,46 @@ ok(code==200 and data['shown'] is True and took==[pid],'show 由开着的窗口�
 began=time.time()
 ok(not s.agent_open(pid,.5) and time.time()-began<2 and s.agent_status()['show'] is None and not s.agent_take(s.agent_n),'没有窗口接时返回 False，过期后不能再接')
 srv.shutdown()
+
+# ---------- Agent 用到一半，软件退出了 ----------
+import agent as G
+def cut(live,answers,erased):
+    """假的本机服务。answers：接下请求再断开，不然一开始就连不上。erased：running.json 也删了，正常退出是这样，被强行结束的会留着。
+    返回 Agent 报的是不是软件退出了，和它去启动了几次服务。"""
+    file=s.HOME/'running.json';door=socket.create_server(('127.0.0.1',0));launched=[]
+    file.write_text(json.dumps({'pid':0,'port':door.getsockname()[1],'secret':'x'}),encoding='ascii')
+    def serve():
+        c,_=door.accept();c.recv(4096)
+        if erased:file.unlink()
+        door.close();c.close()
+    svc=G.Service();svc.connect();svc.live=live
+    if answers:threading.Thread(target=serve,daemon=True).start()
+    else:
+        door.close()
+        if erased:file.unlink()
+    def launch():launched.append(1);raise G.Failure('去启动了')
+    svc.launch=launch
+    try:svc.call('GET','/api/timeline/projects')
+    except G.Failure as e:return isinstance(e,G.Closed),len(launched)
+    finally:file.unlink(missing_ok=True)
+for got,want,msg in (
+    (cut(True,False,True),(True,0),'用着的时候人退出了软件，停下来，不去启动它'),
+    (cut(False,True,True),(True,0),'刚发出第一个请求人就退出了，也停下来'),
+    (cut(True,False,False),(True,0),'用着的时候服务被强行结束，也停下来'),
+    (cut(False,False,True),(False,1),'软件没开着，开始用时启动它'),
+    (cut(False,False,False),(False,1),'上次被强行结束，留下的 running.json 不算数，照样启动'),
+):ok(got==want,f'{msg} {got}')
+# 走 MCP 的接入进程一直开着，中间软件退了又开，端口就换了，原来的端口可能已经归了别的程序。
+door=socket.create_server(('127.0.0.1',0));launched=[]
+def launch():launched.append(1);raise G.Failure('去启动了')
+G.svc.port,G.svc.secret,G.svc.launch=door.getsockname()[1],'x',launch
+def stranger():
+    with contextlib.suppress(OSError):door.accept()[0].close()
+threading.Thread(target=stranger,daemon=True).start()
+try:G.call('timeline',{'id':pid});got='没报错'
+except G.Failure as e:got=str(e)
+door.close()
+ok(got=='去启动了' and launched==[1],f'每次用工具都重新读端口，不去连上次的（{got}）')
 
 # 资料库整个换了位置（旧资料搬进安装位置的「资料」，或人把「资料」挪到新安装位置）：
 # 服务启动时把库里记的旧路径换成新的。没记过位置的旧库看安装器留下的 moved-from.txt。
