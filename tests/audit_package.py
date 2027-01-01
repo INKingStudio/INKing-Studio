@@ -26,8 +26,10 @@ ICON_COUNT = 2
 PIN_ICONS = 'd3500787064b9fa5a2457f6a0be59e167a368b6a8ad9da28a9225667f78833aa'
 ASSETS = {
     'app/web/grain.svg':'127266425ae06831f05a57c21a2a7c74e9fb3fbb9098f9b959e403a796570872',
-    'app/web/ink-mark.svg':'11056beb37e605837dfcf4d749a43fe444e1c240da1d6a0fbfd6721a154d9b09',
-    'app/app.ico':'aa01a61cb46c02a43a6c47ada2417ff9ef7f17942889c47025452366c8c48dfd',
+    # 下面三个由 design/图标/make_icons.py 生成，改了图标就用它打印的新值替换。
+    'app/web/ink-mark.svg':'96cc5e930b4974310a3c3f0bad64ad8a6c51b26d45b1c47cb116847e194b9b1f',
+    'app/web/favicon.ico':'7dbcb0e8c460fc0b10ade350b11b1b7bacbb5bb424f789e82b15618caa8c1511',
+    'app/app.ico':'744a71f223c4c7418ebdef406a054bad389559042fdab4476ce06d8379db9560',
 }
 APP_FILES = {'app/'+n for n in 'VERSION agent.py analyze.py library.py render.py server.py shelf.py studio.py timeline.py'.split()}
 APP_FILES |= {'app/web/'+n for n in (
@@ -322,7 +324,7 @@ class Audit:
                '## 发行边界','',
                '- 应用脚本和网页按相对路径准入。拒绝意外数据库、日志、缓存、用户配置、私人资料、未知媒体、外层归档、隐藏路径及文件系统连接点。',
                '- 对文件名、内容、归档成员以及解码后的资源查找历史项目与工作机标记。应用与说明另查常见凭据、绝对路径、联系方式、网络地址及不明内嵌资源。',
-               f'- 核对 2 个几何 SVG、1 个应用图标的已审指纹。CSS 中实际解码出 {len(self.icons)} 个工具图标。',
+               f'- 核对 2 个几何 SVG、2 个应用图标的已审指纹。CSS 中实际解码出 {len(self.icons)} 个工具图标。',
                '- 校验值用于识别替换，不能代替著作权或品牌审核。']
         if not self.app_only:
             lines += [f'- 第三方组件按独立固定的清单校验。清单列出 {len(self.manifest)} 个文件。指纹核对{"一致" if self.manifest_ok else "失败"}。Python、Pillow、NumPy 与 FFmpeg 的许可和总表检查{"齐备" if LICENSES.issubset(self.hashes) else "缺失"}。']

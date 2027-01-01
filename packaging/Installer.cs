@@ -647,6 +647,8 @@ internal static partial class App {
             catch (Exception ex) { Log("prune failed " + name + " " + ex.GetType().Name); }
         }
     }
+    [DllImport("shell32.dll")]
+    static extern void SHChangeNotify(int change, uint flags, IntPtr item1, IntPtr item2);
     static void Install() {
         Browser();
         string id = Build.Version + "-" + Build.ZipHash.Substring(0,12);
@@ -687,6 +689,9 @@ internal static partial class App {
             Prune();
             Report("正在创建快捷方式…", 95);
             Links(false);
+            // Windows caches icons by path and would keep showing the launcher's previous one.
+            // SHCNE_ASSOCCHANGED makes it read them again.
+            if (Integrate) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
             Adopt();
         }
     }
