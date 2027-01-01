@@ -1,0 +1,12 @@
+/build/
+/dist/
+/tools/
+/Trial/
+/tests/evidence/
+__pycache__/
+*.log
+*.sqlite3*
+*.key
+*.pyc
+.env
+node_modules/

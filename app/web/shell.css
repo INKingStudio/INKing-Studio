@@ -1,0 +1,74 @@
+/* Public visual layer. All motifs use simple shapes and local system fonts. */
+:root{--verm:#167f78;--ground:#19252f}
+:root[data-theme=crimson]{--verm:#ae362a;--ground:#242322}
+html body>header{gap:9px;padding-inline:18px;overflow-x:auto;overflow-y:hidden}
+html body>header nav{gap:3px}
+html body>header nav button{padding-inline:12px}
+html body>header button{flex-shrink:0}
+.cHome{max-width:1490px;margin:auto;padding:36px 5vw 70px;--space:20px}
+.cTop,.cLabel{display:flex;justify-content:space-between;align-items:center;margin-bottom:30px}
+.cTop h1{margin:9px 0 0;font:900 34px/1.15 var(--song,"Microsoft YaHei");letter-spacing:1px}
+.cTop i{background:var(--verm);margin-left:13px;width:.25em;height:.26em;display:inline-block;transform:rotate(-6deg)}
+.cTop p{max-width:46em;margin:14px 0 0;color:var(--dim);font-size:15px;line-height:1.7}
+.cTop .cap{font:600 12px var(--mono);letter-spacing:.13em;color:var(--mint)}
+.cLocal,.cLabel small,.cRecent{color:var(--dim);font-size:13px}
+.cStarts,.cGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space)}
+.cStarts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cHome .cStart{display:flex;align-items:flex-start;text-align:left;justify-content:space-between;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;min-height:104px;padding:18px 20px;background:var(--panel);border:1px solid var(--line);border-radius:8px;transition:border-color .16s,transform .16s}
+.cHome .cStart:hover{transform:translateY(-3px);border-color:var(--mint)}
+.cStart strong{display:block;font-size:17px;margin-top:auto}
+.cStart>span:last-child{font-size:13px;color:var(--dim);white-space:normal;margin-top:4px;max-width:70%}
+.cFilm,.cFolder{width:17%;height:40%;position:absolute;left:76%;top:29%;border:2px solid var(--dim);border-radius:5px;display:grid;place-items:center;color:var(--mint);font-size:20px;transform:rotate(-6deg)}
+.cFilm{background:linear-gradient(90deg,transparent 0 8%,var(--line) 8% 9%,transparent 9% 91%,var(--line) 91% 92%,transparent 92%)}
+.cFilm i{position:absolute;top:0;bottom:0;width:4%;left:2%;background:repeating-linear-gradient(transparent 0 8%,var(--dim) 8% 15%,transparent 15% 17%)}
+.cFilm i:last-child{left:auto;right:2%}
+.cFolder{border-color:var(--mint);transform:rotate(6deg);background:var(--raised)}
+.cFolder:before{content:"";position:absolute;inset:-14% 52% 100% -2px;border:2px solid var(--mint);border-radius:4px 4px 0 0;border-bottom:0}
+.cRecent,.cLabel{border-top:1px solid var(--line);margin-top:35px;padding-top:20px}
+.cRecent summary{cursor:pointer}.cRecent div{display:grid;justify-items:start;padding-top:10px;overflow-wrap:anywhere}
+/* 新手引导：三步，正在做的一步最醒目 */
+.guide{display:grid;gap:12px;margin-bottom:10px}
+.gStep{display:grid;grid-template-columns:34px minmax(0,1fr);gap:16px;padding:20px 24px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.gStep>b{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);color:var(--dim);font-size:15px}
+.gStep h2{margin:2px 0 8px;font-size:18px}
+.gStep p{margin:6px 0;line-height:1.7;max-width:62em}
+.gStep.now{border-color:var(--mint)}
+.gStep.now>b{background:var(--mint);border-color:var(--mint);color:var(--bg)}
+.gStep.done>b{border-color:var(--mint);color:var(--mint)}
+.gStep ul{margin:6px 0;padding-left:1.3em;line-height:1.9}
+.gCopy{font-size:16px;padding:11px 24px;margin:6px 0}
+.gLamp{display:flex;align-items:center;gap:8px}
+.gLamp i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--amber)}
+.gLamp.on i{background:#4fb67a}
+.gPrompt{margin:8px 0}.gPrompt summary,.cAgent summary{cursor:pointer}
+.gPrompt pre,.cAgent pre{background:var(--bg);padding:12px 16px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:5px;font-family:inherit;font-size:13px;line-height:1.7;user-select:text}
+.cAgentBar{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;padding:14px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.cAgentBar .cHint{flex:1;min-width:16em;color:var(--dim);font-size:13px}
+.cLabel{margin-bottom:15px}
+.cGrid article{background:var(--panel);border:1px solid var(--line);overflow:hidden;border-radius:8px}
+.cGrid article:hover{border-color:var(--dim)}
+.cGrid .cShot{position:relative;display:block;width:100%;aspect-ratio:16/9;border:0;padding:0;background:var(--ground);border-radius:0}
+.cShot img{width:100%;height:100%;object-fit:contain}
+.cShot small,.cShot time{position:absolute;top:12px;left:12px;font:13px var(--mono);background:#151514e8;color:#fff6e8;border-radius:3px;padding:4px 8px}
+.cShot time{top:auto;bottom:10px;left:auto;right:10px}
+.cBody{padding:18px}.cBody>strong{font-size:19px;overflow-wrap:anywhere}.cBody>span{float:right;color:var(--mint);font-size:13px}
+.cBody p{font-size:13px;margin:6px 0 16px;color:var(--dim)}.cBody>div{display:flex;gap:6px}.cBody>div>button:first-child{margin-right:auto}
+.cForm{width:min(600px,92vw)}.cForm.cManager{width:min(890px,95vw)}
+button.danger{color:#2b1d08;background:var(--amber);border-color:var(--amber);font-weight:700}button.danger:hover{background:#f3cf95}
+.cForm.cHelp{width:min(780px,94vw)}.cHelp .dbody{user-select:text}.cHelp h2{font-size:21px;margin:4px 0 12px}.cHelp h3{font-size:17px;margin:22px 0 6px}.cHelp h4{margin:16px 0 4px}.cHelp li{margin:6px 0}.cHelp table{border-collapse:collapse;margin:8px 0 14px;font-size:13px}.cHelp th,.cHelp td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}.cHelp th{background:var(--raised)}
+.cForm .dbody{padding:22px 26px;overflow:auto;overflow-wrap:anywhere;line-height:1.7}
+.cForm label{display:block;margin:14px 0}.cForm label>input:not([type]),.cForm label>textarea,.cForm label>select{width:100%;display:block;margin-top:6px;padding:9px 12px}
+.cForm label:has(input[type]){display:inline-flex;align-items:center;gap:5px}
+.cForm .cprimary{margin:8px 0}
+.cForm pre,.cPanel{background:var(--bg);padding:12px 16px;white-space:pre-wrap;border-radius:5px;font-family:inherit;font-size:14px;line-height:1.7;overflow-wrap:anywhere;margin:16px 0}
+.cReview{position:relative;margin:16px 0}.cReview pre{margin:0;padding-right:72px;max-height:40vh;overflow:auto}.cReview #cCopy{position:absolute;top:8px;right:8px;font-size:12px;padding:3px 10px}
+.cPanel p:last-child{margin:6px 0 0}.cerror{color:var(--amber);margin-bottom:8px}
+.cTable{display:grid;grid-template-columns:minmax(120px,1fr) 110px 100px repeat(4,40px);align-items:center;gap:8px;text-align:center;max-height:44vh;overflow:auto}
+.cTable div:first-child,.cTable div[title]{text-align:left}.cTable input[type]{margin:auto}.cTable input:not([type]){width:100%}
+.cForm hr{border:0;border-top:1px solid var(--line);margin-block:18px}
+@media(max-width:1320px){html body>header{gap:6px;padding-inline:10px}html body>header nav button{padding-inline:7px}#brand{padding-right:0}.cHome{--space:14px;padding-inline:4vw}.cHome .cStart{padding-inline:16px}}
+@media(max-width:1120px){#brand b,#saved{display:none}html body>header nav button{padding-inline:5px}.cGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:810px){.cHome .cStarts,.cHome .cGrid{grid-template-columns:1fr}.cTop .cLocal{display:none}.cHome{padding-top:20px}.cFilm,.cFolder{width:20%;left:auto;right:8%;height:42%}.cHome .cStart>span:last-child{max-width:60%}}
+
+html[data-theme=crimson] body header #manual{border:1px solid var(--line);border-radius:4px;width:auto;height:auto;padding:6px 9px;font:13px/1.4 "Microsoft YaHei"}
+html[data-theme=crimson] body header nav button.on:after{background:var(--verm);height:3px;left:6px;right:6px}

@@ -1,0 +1,70 @@
+/* 红痕主题。目前只有这一套，index.html 的 data-theme 写死为 crimson。 */
+.inkOnly,.inkPrint{display:none}
+@media(max-width:1280px){header{gap:9px;padding:0 12px}nav button{padding:0 10px}#brand{padding-right:6px}#saved{max-width:122px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}}
+@media(max-width:1100px){header{gap:6px}nav{gap:4px}nav button{padding:0 8px}#brand{padding-right:0}#saved{max-width:92px}}
+@media(max-width:990px){#saved{display:none}#brand b{display:none}header{padding-inline:7px}}
+@media(max-width:740px){header{gap:4px}#brand img{width:22px;height:22px}nav button{font-size:12px;padding-inline:4px}#manual{padding-inline:6px}}
+@media(max-width:570px){header{height:auto;min-height:58px;flex-wrap:wrap;padding-block:4px}header nav{order:5;flex-basis:100%;justify-content:space-evenly}#root{height:calc(100dvh - 80px)}}
+
+@font-face{font-family:InkSerif;src:local("Source Han Serif SC Heavy"),local("思源宋体 Heavy");font-weight:400 900;font-display:swap}
+:root[data-theme="crimson"]{
+ --paper:#f1eadb;--soft:#c0bab0;--muted:#afa99d;--red:#ff7264;--press:#ad3026;
+ --bg:#151514;--panel:#1d1d1c;--raised:#282827;--dim:#b6b1a8;--line:#43423f;--mint:#ff8271;--amber:#e6bf88;--ink:#f1eadb;
+ /* 衬线标题字只用在软件自己写死的名字和标题上。工程名、文件名、步骤标题、片段名这类
+    由用户或 Agent 起的文字一律跟正文同一种字体，和输入框里看到的一样。 */
+ --song:InkSerif,"Source Han Serif SC Heavy","SimSun",serif;--mono:Consolas,"Cascadia Mono","Microsoft YaHei",monospace;
+ --seal:url(/grain.svg);--tape:url(/grain.svg);--paperimg:url(/grain.svg);--paper2:url(/grain.svg);--eye:url(/grain.svg)
+}
+html[data-theme="crimson"]{
+ & *{scrollbar-color:#5a5650 transparent}
+ & body{font-family:"Microsoft YaHei",sans-serif}
+ & :is(button,select,input,textarea){border-radius:3px}
+ & input,& textarea{background:#141413}
+ & button:hover{background:#363431;border-color:#706961}
+ & button.on,& .active{background:#532822;color:var(--paper);border-color:#88443a}
+ & button.primary{color:#fff7eb;background:#ae3428 url('/grain.svg') center/180px;background-blend-mode:soft-light;border-color:#cd4b3b}
+ & button.primary:hover{background-color:#ca493c}
+ & button:focus-visible{outline:2px solid #ff9c8d;outline-offset:-2px}
+ & #toast{color:#241e19;background:var(--paper)}
+ & .pill{background:#33312e;color:#ddd3c1;border-radius:3px}
+ & :is(.facts,summary){color:var(--soft)}
+ & .flink{color:#f1cead}
+ & .here{background:#5a2b23}
+ & .source,& .docpreview{background:#141412}
+ & .source i{color:#aca392}
+ & dialog{border-color:#575148;border-radius:5px}
+ & .dtop strong{font-size:17px}
+ & .reviewpic{border-radius:2px}
+ & #env{color:#ccbea9}
+ & header{background:#161616;border-color:#3c3b39;color:#d0cabf;padding:0 clamp(12px,1.9vw,36px);gap:clamp(10px,1.25vw,24px)}
+ & #brand{font-family:Georgia,serif;color:#faf3e5;padding-right:clamp(0px,1.5vw,26px);font-size:29px;letter-spacing:-1.8px}
+ & #brand img{content:url('/ink-mark.svg');width:30px;height:30px}
+ & #brand b span{font:italic 24px Georgia,serif;letter-spacing:-1px}
+ & nav{gap:clamp(10px,2vw,36px)}
+ & nav button{color:#b9b6af;font-size:16px;padding:0 4px;border:none;position:relative;background:transparent}
+ & nav button.on{color:var(--paper);background:none;font-weight:bold}
+ & nav button.on:after,& .intro h1 span:after{content:'';position:absolute;left:-9px;right:-9px;bottom:6px;height:6px;background:var(--seal) center/100% 100% no-repeat;transform:rotate(-1deg)}
+ & nav button:hover,& header button:hover{color:white;background:transparent}
+ & #live{color:var(--amber);border:0;font-size:14px}
+ & #live[data-mode=up]{color:#e5dfd4}
+ & #live[data-mode=up] i{box-shadow:none;border-radius:0;background:var(--red);width:20px;height:20px;clip-path:polygon(0 47%,20% 47%,35% 8%,55% 74%,70% 33%,82% 47%,100% 47%,100% 55%,77% 55%,72% 47%,54% 97%,34% 30%,25% 55%,0 55%)}
+ & #liveDot{background:#af3327;color:white}
+ & #refresh,& #manual{color:#d6d2c9;background:none;border:none;font-size:14px;padding:3px}
+ & #manual{border:1px solid #aea999;border-radius:50%;padding:0;width:20px;height:20px;font:bold 13px Georgia}
+ & #refresh:hover,& #manual:hover,& #live:hover{color:var(--mint)}
+}
+@media(max-width:1280px){html[data-theme=crimson]{
+ & header{gap:10px;padding:0 12px}
+ & nav{gap:13px}
+ & nav button{font-size:14px}
+ & #brand{padding-right:7px;font-size:25px}
+ & #brand b span{font-size:21px}
+ & #live{padding:5px}
+}}
+@media(max-width:1100px){html[data-theme=crimson]{
+ & header{padding-inline:8px;gap:7px}
+ & nav{gap:7px}
+ & #brand{padding-right:2px}
+ & #saved{max-width:80px}
+}}
+@media(max-width:740px){html[data-theme=crimson]{& #brand img{width:22px;height:22px}& nav{gap:2px}& nav button,& #refresh{font-size:12px}}}

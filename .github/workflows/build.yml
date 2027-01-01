@@ -1,0 +1,71 @@
+name: 从零打包和测试
+# 每次都从空目录下载依赖、打包并跑测试，确认别人拿到代码也能做成。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: 下载依赖
+        run: python -I -B -X utf8 packaging/runtime.py
+
+      - name: 静态检查并打包
+        run: python -I -B -X utf8 packaging/release.py
+
+      - name: 安装器测试
+        run: python -B -X utf8 packaging/test_setup.py
+
+      - name: 真实安装包测试
+        run: python -I -B -X utf8 tests/install_real.py "dist/INKing-Studio-$(Get-Content app/VERSION)-win-x64.exe"
+
+      - name: 剪辑内核测试
+        run: |
+          $payload = (Get-ChildItem build -Directory -Filter 'clean-*' | Select-Object -First 1).FullName
+          & "$payload/runtime/python.exe" -B -X utf8 tests/engine.py --app "$payload/app" --tools "$payload/tools"
+
+      - name: 界面测试
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          npm ci --prefix tests
+          $env:TEST_PAYLOAD = (Get-ChildItem build -Directory -Filter 'clean-*' | Select-Object -First 1).FullName
+          $code = 0
+          foreach ($name in 'workflow', 'timeline', 'notes', 'panes') {
+            $env:INK_HOME = Join-Path (Get-Location) "build/ui-home-$name"
+            node "tests/$name.cjs"
+            if ($LASTEXITCODE) { $code = $LASTEXITCODE }
+            & "$env:TEST_PAYLOAD/runtime/python.exe" -I -B -X utf8 "$env:TEST_PAYLOAD/app/server.py" --stop
+          }
+          exit $code
+
+      - name: 保留失败时的截图和日志
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidence
+          path: |
+            tests/evidence/
+            build/ui-home-*/Profiles/default/*.log
+          retention-days: 3

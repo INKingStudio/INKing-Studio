@@ -1,0 +1,4 @@
+* text=auto eol=crlf
+*.mp4 binary
+*.ico binary
+*.jpg binary

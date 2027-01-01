@@ -1,0 +1,56 @@
+/* 剪辑页右侧：上面是对话，下面写意见。写意见的部分太高时自己滚动，对话至少留一截，“发给 Agent”一直在最下面 */
+.cut .right{--side:clamp(12px,1.12vw,21px);container-type:size}
+.cut #cutTalk{position:relative;flex:1 1 0;min-height:90px;overflow:hidden auto;overflow-anchor:none;scrollbar-gutter:stable;font-size:clamp(13px,.82vw,14px);line-height:1.6;overflow-wrap:anywhere}
+.cut #cutTalk>.muted{padding:12px 4px 12px var(--side)}
+.cut #cutTalk .note{margin:0;padding:11px 4px 12px var(--side);border:0;border-radius:0;background:none}
+.cut #cutTalk .note+.note{border-top:1px solid #363633}
+.cut #cutTalk .say b{float:left;margin-right:.8em;color:var(--dim);font-weight:600}
+.cut #cutTalk .say p{margin:0;color:#e2ddd3;line-height:inherit;white-space:pre-wrap}
+.cut #cutTalk .say .facts{color:var(--soft);font-size:12px}
+.cut #cutTalk :is(.facts,[data-jump]) span{display:inline-block}
+.cut #cutTalk .say.agent{margin-top:8px;padding:6px 10px 7px;border-left:2px solid #b15d4f;background:#252422}
+.cut #cutTalk .say.agent b{color:var(--mint)}
+.cut #cutTalk .say.agent p>span{white-space:nowrap}
+.cut #cutTalk small{display:inline-block;font-size:12px;white-space:nowrap}
+.cut #cutTalk .flink{padding:0;font-size:12px;line-height:inherit;vertical-align:baseline;user-select:text}
+.cut #cutTalk .flink:hover,.cut #cutTalk .flink:hover span{background:none;text-decoration:underline;text-underline-offset:3px}
+.cut #cutTalk .flink:focus-visible{outline-offset:1px}
+.cut #cutTalk [data-jump]{margin-right:.8em;color:var(--dim)}
+.cut #cutTalk [data-ref]{font-size:inherit;text-decoration:underline #b15d4f;text-underline-offset:3px}
+.cut #cutTalk :is([data-pick],[data-done]){margin:3px 10px 0 0}
+/* 新回复，和从时间线点过来的那一条：底色亮一下再退掉 */
+@keyframes cutFlash{0%,35%{background-color:#552a25}}
+.cut #cutTalk .note:is(.fresh,.lit),.cut #cutTalk .fresh .agent{animation:cutFlash 2.6s ease-out}
+
+.cut #cutWrite{position:relative;display:flex;flex:0 1 auto;flex-direction:column;min-height:0;border-top:1px solid var(--line)}
+.split[data-split=say]{inset:-4px 0 auto;height:7px}
+/* 滚动条占 10 像素，位置一直留着，出现时输入框不会变窄 */
+.cut #cutWrite .fields{position:relative;min-height:0;padding:10px calc(var(--side) - 10px) 2px var(--side);overflow:hidden auto;scrollbar-gutter:stable;scroll-padding:6px}
+/* 已选列表和后面几个字排成一段，放不下才换行。tall 是超过三行，小块自己滚动 */
+.cut #cutPicked,.cut .chips{display:inline}
+.cut .tall .chips{display:flex;flex-wrap:wrap;max-height:81px;overflow:hidden auto}
+.cut .chip{display:inline-flex;max-width:calc(100% - 4px);height:22px;margin:0 4px 5px 0;border:1px solid var(--line);border-radius:3px;background:#262523;line-height:20px;vertical-align:top}
+.cut .chip button{padding:0;border:0;background:none;color:#ded8ce;font-size:12px;line-height:20px}
+.cut .chip button:hover{color:var(--ink);background:#3a3733}
+.cut .chip .go{display:flex;gap:.4em;min-width:0;padding:0 3px 0 7px;border-radius:2px 0 0 2px}
+.cut .chip .go span{min-width:2em;max-width:15em;overflow:hidden;text-overflow:ellipsis}
+.cut .chip .drop{flex:none;width:20px;border-radius:0 2px 2px 0;color:var(--dim);font-size:11px}
+.cut .chip small{flex:none;padding:0 2px;color:var(--amber);font-size:11px}
+.cut .chip.on{border-color:#88443a;background:#532822}
+.cut #cutWrite .fields>.flink,.cut #cutPicked>.flink{margin:0 9px 5px 0;padding:0 1px;font-size:12px;line-height:22px;vertical-align:top}
+/* 平时跟着写的字长高，最多九行。拖过上面那条分界线以后高度是 --say，不再跟着字变。
+   右栏矮的时候先压矮它，「不要动」和发送按钮才露得全，200 像素是留给对话和它们的 */
+.cut #cutText{display:block;width:100%;height:var(--say,auto);min-height:64px;margin-top:2px;padding:7px 10px;font-size:clamp(13px,.875vw,15px);line-height:1.55}
+@supports(field-sizing:content){.cut #cutText{field-sizing:content;min-height:calc(2lh + 16px);max-height:min(var(--say,calc(9lh + 16px)),100cqh - 200px);resize:none}}
+.cut #cutWrite .row{margin-top:7px}
+.cut #cutWrite label[for=cutKeep]{flex:none}
+.cut #cutAdjust{margin-top:7px}
+.cut #cutAdjust summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cut #cutAdjust summary:focus-visible{outline:2px solid #ff9c8d;outline-offset:0}
+.cut #cutParams .muted{margin:1px 0 3px;font-size:12px}
+.cut .param{display:grid;grid-template-columns:4.6em minmax(0,1fr) 4.4em;gap:8px;align-items:center;height:26px;font-size:12px}
+.cut #cutParams input{height:21px;margin:0;padding:0;font-size:12px}
+.cut #cutParams input[type=number]{padding:0 2px 0 6px}
+.cut #cutReset{padding:3px 0 4px}
+.cut #cutSend{flex:none;min-height:33px;margin:8px var(--side) 11px}
+.cut #cutSend[aria-disabled]{opacity:.55;transition:opacity .15s .3s}
