@@ -27,9 +27,9 @@ PIN_ICONS = 'd3500787064b9fa5a2457f6a0be59e167a368b6a8ad9da28a9225667f78833aa'
 ASSETS = {
     'app/web/grain.svg':'127266425ae06831f05a57c21a2a7c74e9fb3fbb9098f9b959e403a796570872',
     # 下面三个由 design/图标/make_icons.py 生成，改了图标就用它打印的新值替换。
-    'app/web/ink-mark.svg':'96cc5e930b4974310a3c3f0bad64ad8a6c51b26d45b1c47cb116847e194b9b1f',
-    'app/web/favicon.ico':'7dbcb0e8c460fc0b10ade350b11b1b7bacbb5bb424f789e82b15618caa8c1511',
-    'app/app.ico':'744a71f223c4c7418ebdef406a054bad389559042fdab4476ce06d8379db9560',
+    'app/web/ink-mark.svg':'e166ca1872e13655f90f460c73c06bf7b1d1c650ddb2497541e1c9fb573e6a87',
+    'app/web/favicon.ico':'cd026f8bfdf458f78074be0f3f8dc1f5f7b98fceccc0f616796357e854ae17b5',
+    'app/app.ico':'a018be6b60114bbfe3e0d98e95da98e0de55ea8b66c255e29c9d855ec2946fdf',
 }
 APP_FILES = {'app/'+n for n in 'VERSION agent.py analyze.py library.py render.py server.py shelf.py studio.py timeline.py'.split()}
 APP_FILES |= {'app/web/'+n for n in (

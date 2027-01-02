@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="1024" height="1024" role="img" aria-labelledby="title" fill-rule="evenodd">
+  <title id="title">INKing Studio · C27 墨滴留白 · 红滴黑冠 · 极小尺寸</title>
+  <desc>大墨滴包围一个向右的播放三角，三角的左下角与水花之间的留白连通。两侧水花向上扬起，形似一顶王冠。</desc>
+  <path id="ink-play" fill-rule="evenodd" fill="#E62729" d="M94 4 C78 37 131 42 131 78 C131 103 113 113 84 116 C73 117 67 120 61 125 C64 111 95 93 115 81 L61 48 L61 100 Q54 104 49 113 C37 105 29 91 29 76 C29 45 77 32 94 4Z"/>
+  <path id="splash-crown" fill-rule="evenodd" fill="#101013" d="M80 154 Q54 154 34 145 Q26 113 5 92 C27 93 32 112 41 120 C42 142 61 140 83 135 C115 127 133 93 155 92 Q134 113 126 145 Q106 154 80 154Z"/>
+  <path id="droplets" fill-rule="evenodd" fill="#101013" d="M1.2 64A10.8 10.8 0 1 0 22.8 64A10.8 10.8 0 1 0 1.2 64Z M137.2 64A10.8 10.8 0 1 0 158.8 64A10.8 10.8 0 1 0 137.2 64Z"/>
+</svg>
